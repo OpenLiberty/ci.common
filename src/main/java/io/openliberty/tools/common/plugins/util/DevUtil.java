@@ -786,6 +786,17 @@ public abstract class DevUtil extends AbstractContainerSupportUtil {
     }
 
     /**
+     * Get the directory that contains the server's "logs" folder. Defaults to the
+     * server (config) directory. Build plugins should override this when the server
+     * output directory is relocated (outputDirectory / WLP_OUTPUT_DIR).
+     *
+     * @return the server output directory
+     */
+    protected File getServerOutputDirectory() {
+        return serverDirectory;
+    }
+
+    /**
      * Get the log file from server directory if using container, or from server task otherwise.
      * 
      * @param serverTask the server task
@@ -868,7 +879,9 @@ public abstract class DevUtil extends AbstractContainerSupportUtil {
                 }
             }
 
-            String logsDirectory = serverDirectory.getCanonicalPath() + "/logs";
+            // In container mode the logs directory is mounted from serverDirectory/logs
+            File logsParentDirectory = container ? serverDirectory : getServerOutputDirectory();
+            String logsDirectory = logsParentDirectory.getCanonicalPath() + "/logs";
             final File messagesLogFile = new File(logsDirectory + "/messages.log");
 
             // Watch logs directory if it already exists
