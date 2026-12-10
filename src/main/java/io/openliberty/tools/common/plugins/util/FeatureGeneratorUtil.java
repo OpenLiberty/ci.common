@@ -74,6 +74,15 @@ public abstract class FeatureGeneratorUtil {
     public static final String GENERATED_FEATURES_TEMP_DIR = ".libertyFeatures";
     public static final String GENERATED_FEATURES_TEMP_PATH = GENERATED_FEATURES_TEMP_DIR + File.separator + GENERATED_FEATURES_FILE_PATH;
     public static final String FEATURE_GEN_LOG_LOCATION = "feature-gen";
+    // Liberty apps that are supported by the feature-gen scanner
+    public static final Set<String> FEATURE_GEN_LIB_TYPES = Set.of(
+            ".war", ".war.xml",
+            ".ear", ".ear.xml",
+            ".jar",
+            ".rar",
+            ".zip",
+            ".cba",
+            ".eba");
     private static final String FEATURE_MODIFIED_EXCEPTION = "com.ibm.websphere.binary.cmdline.exceptions.RequiredFeatureModifiedException";
     private static final String FEATURE_CONFLICT_EXCEPTION = "com.ibm.websphere.binary.cmdline.exceptions.FeatureConflictException";
     private static final String PROVIDED_FEATURE_EXCEPTION = "com.ibm.websphere.binary.cmdline.exceptions.ProvidedFeatureConflictException";
@@ -173,6 +182,10 @@ public abstract class FeatureGeneratorUtil {
             try {
                 Method generateFeatureSetMethod = getGeneratorMethod();
                 Set<String> binaryInputs = getBinaryInputs(classFiles, deployedAppFilePaths, optimize);
+                if (binaryInputs.isEmpty()) {
+                    warn("There are no valid input files for Liberty feature generation.");
+                    return generatedFeatureList;
+                }
 
                 String logLevel;
                 if (isDebugEnabled()) {
@@ -393,33 +406,54 @@ public abstract class FeatureGeneratorUtil {
     private Set<String> getBinaryInputs(List<String> classFiles, String[] deployedAppFilePaths, boolean optimize) throws IOErrorReadingXMLException {
         Set<String> resultSet = new HashSet<String>();
         if (optimize) {
-            // Use either the loose app config or a regular application deployment binary file (ear/war/jar)
             if (deployedAppFilePaths != null) {
+                // Use either the loose app config or a regular application deployment binary file (ear/war/jar)
                 for (String deployedAppFilePath : deployedAppFilePaths) {
-                    if (deployedAppFilePath.endsWith(".xml")) {
-                        try {
-                            // extract the file names from the xml file
-                            File looseAppFile = new File(deployedAppFilePath);
-                            if (looseAppFile.exists()) {
-                                resultSet.addAll(ServerConfigDocument.getSourceOnDiskPaths(looseAppFile));
-                            } else {
-                                debug("Error, specified application file does not exist:" + deployedAppFilePath);
-                            }
-                        } catch (IOException e) {
-                            throw new IOErrorReadingXMLException();
-                        }
-                    } else {
-                        resultSet.add(deployedAppFilePath);
-                    }
+                    handleDeployedAppFilePath(deployedAppFilePath, resultSet);
                 }
             }
         } else {
             // incremental generate features passes only individual class files to the scanner
             if (classFiles != null && !classFiles.isEmpty()) {
-                resultSet = new HashSet<String>(classFiles);
+                resultSet.addAll(classFiles);
             }
         }
         return resultSet;
+    }
+
+    // if the app is a loose app then add all its directories to the result set otherwise add the archive to the result set
+    // Note the applicationPath could also be a classes directory for certain project types.
+    private void handleDeployedAppFilePath(String applicationPath, Set<String> resultSet) throws IOErrorReadingXMLException {
+        if (applicationPath.endsWith(".xml")) {
+            try {
+                // extract the file names from the xml file
+                File looseAppFile = new File(applicationPath);
+                if (looseAppFile.exists()) {
+                    Set<String> diskPaths = ServerConfigDocument.getSourceOnDiskPaths(looseAppFile);
+                    if (diskPaths.isEmpty()) {
+                        error("This file cannot be analyzed for Liberty features because it is a loose application archive that does not specify any application directories: " + applicationPath);
+                    } else {
+                        resultSet.addAll(diskPaths);
+                    }
+                } else {
+                    debug("Error, specified application file does not exist:" + applicationPath);
+                }
+            } catch (IOException e) {
+                throw new IOErrorReadingXMLException();
+            }
+        } else {
+            resultSet.add(applicationPath);
+        }
+    }
+
+    // validate the path string of the application against the list of supported file extensions
+    public static boolean validateLibertyApp(String applicationPath) {
+        for (String appType : FEATURE_GEN_LIB_TYPES) {
+            if (applicationPath.endsWith(appType)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     @SuppressWarnings("unchecked")
