@@ -77,11 +77,16 @@ pipeline {
                                 def jdkHome = findJdkHome(cell, jdkRoot)
                                 def binSep = isUnix() ? '/' : '\\'
 
+                                // Matrix cells can run concurrently on the same agent, so each cell uses its own
+                                // local repository. A shared ~/.m2 makes the install of the snapshot jars collide.
+                                def mvnRepo = "${env.WORKSPACE}${binSep}.m2${binSep}repository"
+
                                 withEnv([
                                     "JAVA_HOME=${jdkHome}",
                                     "PATH+JDK=${jdkHome}${binSep}bin",
                                     // Shows maven-wrapper.jar download errors instead of failing silently
-                                    "MVNW_VERBOSE=true"
+                                    "MVNW_VERBOSE=true",
+                                    "MVN_REPO=${mvnRepo}"
                                 ]) {
 
                                     runShell("[${cell}] java -version", 'java -version')
@@ -94,13 +99,13 @@ pipeline {
                                                     label: "[${cell}] Build ci.ant",
                                                     script: '''
                                                         chmod +x mvnw
-                                                        ./mvnw -V clean install -s "$LT_ARTIFACTORY_SETTINGS_FILE" -ntp -DskipTests -Dinvoker.skip=true
+                                                        ./mvnw -V clean install -s "$LT_ARTIFACTORY_SETTINGS_FILE" -Dmaven.repo.local="$MVN_REPO" -ntp -DskipTests -Dinvoker.skip=true
                                                     '''
                                                 )
                                             } else {
                                                 bat(
                                                     label: "[${cell}] Build ci.ant",
-                                                    script: '.\\mvnw.cmd -V clean install -s "%LT_ARTIFACTORY_SETTINGS_FILE%" -ntp -DskipTests -Dinvoker.skip=true'
+                                                    script: '.\\mvnw.cmd -V clean install -s "%LT_ARTIFACTORY_SETTINGS_FILE%" -Dmaven.repo.local="%MVN_REPO%" -ntp -DskipTests -Dinvoker.skip=true'
                                                 )
                                             }
                                         }
@@ -112,13 +117,13 @@ pipeline {
                                                 label: "[${cell}] Build and Test ci.common",
                                                 script: '''
                                                     chmod +x mvnw
-                                                    ./mvnw -V clean install -s "$LT_ARTIFACTORY_SETTINGS_FILE" -ntp
+                                                    ./mvnw -V clean install -s "$LT_ARTIFACTORY_SETTINGS_FILE" -Dmaven.repo.local="$MVN_REPO" -ntp
                                                 '''
                                             )
                                         } else {
                                             bat(
                                                 label: "[${cell}] Build and Test ci.common",
-                                                script: '.\\mvnw.cmd -V clean install -s "%LT_ARTIFACTORY_SETTINGS_FILE%" -ntp'
+                                                script: '.\\mvnw.cmd -V clean install -s "%LT_ARTIFACTORY_SETTINGS_FILE%" -Dmaven.repo.local="%MVN_REPO%" -ntp'
                                             )
                                         }
                                     }
