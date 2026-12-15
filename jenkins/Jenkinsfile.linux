@@ -138,7 +138,7 @@ pipeline {
     }
 }
 
-// Returns the directory containing bin/java below the JDK tool root. The JDK
+// Returns the directory containing bin/java below the JDK tool root. The JDK 
 // archives can unpack into a versioned subfolder, so the tool root itself is not always JAVA_HOME.
 // Falls back to the tool root when nothing is found.
 def findJdkHome(String cell, String jdkRoot) {
