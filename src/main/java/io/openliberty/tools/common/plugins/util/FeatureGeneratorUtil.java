@@ -74,7 +74,7 @@ public abstract class FeatureGeneratorUtil {
     public static final String GENERATED_FEATURES_TEMP_DIR = ".libertyFeatures";
     public static final String GENERATED_FEATURES_TEMP_PATH = GENERATED_FEATURES_TEMP_DIR + File.separator + GENERATED_FEATURES_FILE_PATH;
     public static final String FEATURE_GEN_LOG_LOCATION = "feature-gen";
-    // Liberty apps that are supported by the feature-gen scanner
+    // Liberty apps that are supported by the feature-gen jar
     public static final Set<String> FEATURE_GEN_LIB_TYPES = Set.of(
             ".war", ".war.xml",
             ".ear", ".ear.xml",
@@ -83,6 +83,8 @@ public abstract class FeatureGeneratorUtil {
             ".zip",
             ".cba",
             ".eba");
+    // Liberty app that is not supported by the feature-gen jar
+    public static final String FEATURE_GEN_ERR_TYPE = ".esa";
     private static final String FEATURE_MODIFIED_EXCEPTION = "com.ibm.websphere.binary.cmdline.exceptions.RequiredFeatureModifiedException";
     private static final String FEATURE_CONFLICT_EXCEPTION = "com.ibm.websphere.binary.cmdline.exceptions.FeatureConflictException";
     private static final String PROVIDED_FEATURE_EXCEPTION = "com.ibm.websphere.binary.cmdline.exceptions.ProvidedFeatureConflictException";
@@ -450,6 +452,9 @@ public abstract class FeatureGeneratorUtil {
 
     // validate the path string of the application against the list of supported file extensions
     public static boolean validateLibertyApp(String applicationPath) {
+        if (applicationPath == null) {
+            return false;
+        }
         for (String appType : FEATURE_GEN_LIB_TYPES) {
             if (applicationPath.endsWith(appType)) {
                 return true;
