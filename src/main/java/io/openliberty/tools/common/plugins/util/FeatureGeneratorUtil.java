@@ -409,7 +409,7 @@ public abstract class FeatureGeneratorUtil {
             if (deployedAppFilePaths != null) {
                 // Use either the loose app config or a regular application deployment binary file (ear/war/jar)
                 for (String deployedAppFilePath : deployedAppFilePaths) {
-                    handleDeployedAppFilePath(deployedAppFilePath, resultSet);
+                    resultSet.addAll(handleDeployedAppFilePath(deployedAppFilePath));
                 }
             }
         } else {
@@ -423,7 +423,8 @@ public abstract class FeatureGeneratorUtil {
 
     // if the app is a loose app then add all its directories to the result set otherwise add the archive to the result set
     // Note the applicationPath could also be a classes directory for certain project types.
-    private void handleDeployedAppFilePath(String applicationPath, Set<String> resultSet) throws IOErrorReadingXMLException {
+    private Set<String> handleDeployedAppFilePath(String applicationPath) throws IOErrorReadingXMLException {
+        Set<String> resultSet = new HashSet<>();
         if (applicationPath.endsWith(".xml")) {
             try {
                 // extract the file names from the xml file
@@ -444,6 +445,7 @@ public abstract class FeatureGeneratorUtil {
         } else {
             resultSet.add(applicationPath);
         }
+        return resultSet;
     }
 
     // validate the path string of the application against the list of supported file extensions
