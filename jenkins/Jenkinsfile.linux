@@ -124,6 +124,18 @@ pipeline {
             }
         }
     }
+
+    post {
+        always {
+            script {
+                githubNotify(
+                    context: 'jenkins/linux-build',
+                    status: currentBuild.currentResult == 'SUCCESS' ? 'SUCCESS' : 'FAILURE',
+                    description: "Build ${currentBuild.currentResult}"
+                )
+            }
+        }
+    }
 }
 
 // Returns the directory containing bin/java below the JDK tool root. The JDK
