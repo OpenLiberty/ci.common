@@ -4606,15 +4606,15 @@ public abstract class DevUtil extends AbstractContainerSupportUtil {
                 if (isMultiModuleProject()) {
                     ProjectModule project = getFirstProjectModule(fileChanged);
                     if (project != null) {
-                        triggerUpstreamModuleCompile(project, false, generateFeatures);
+                        triggerUpstreamModuleCompile(project, false);
                     } else {
-                        triggerMainModuleCompile(false, generateFeatures);
+                        triggerMainModuleCompile(false);
                     }
                 } else {
-                    triggerMainModuleCompile(false, generateFeatures);
+                    triggerMainModuleCompile(false);
                 }
             } else {
-                triggerMainModuleCompile(false, generateFeatures);
+                triggerMainModuleCompile(false);
             }
         }
 
@@ -4709,10 +4709,9 @@ public abstract class DevUtil extends AbstractContainerSupportUtil {
                         if (!project.getSourceDirectory().exists() && !project.getTestSourceDirectory().exists()
                                 && !project.getDependentModules().isEmpty()) {
                             // parent project, trigger compile on first dependent module
-                            triggerUpstreamModuleCompile(getProjectModule(project.getDependentModules().get(0)),
-                                    false, generateFeatures);
+                            triggerUpstreamModuleCompile(getProjectModule(project.getDependentModules().get(0)), false);
                         } else {
-                            triggerUpstreamModuleCompile(project, false, generateFeatures);
+                            triggerUpstreamModuleCompile(project, false);
                         }
                     }
                 } else if (upstreamResourceParent != null
@@ -4855,7 +4854,7 @@ public abstract class DevUtil extends AbstractContainerSupportUtil {
             
             // run all tests on build file change
             if (recompiledBuild) {
-                triggerMainModuleCompile(false, generateFeatures);
+                triggerMainModuleCompile(false);
                 runTestThread(true, executor, numApplicationUpdatedMessages, skipUTs, false, buildFile);
             }
         } else if (fileChanged.equals(containerfileUsed)
@@ -6093,27 +6092,8 @@ public abstract class DevUtil extends AbstractContainerSupportUtil {
      * @throws IOException
      */
     protected void triggerMainModuleCompile(boolean testsOnly) throws IOException {
-        triggerMainModuleCompile(testsOnly, false);
-    }
-
-    /**
-     * Trigger a compile of the main module and track the output directory for
-     * generate features. Used when we change the build file.
-     *
-     * @param testsOnly                true if ONLY tests should be compiled
-     * @param trackForGenerateFeatures true to monitor the modified classes and set the
-     *                                 flag to generate features after compilation
-     * @throws IOException
-     */
-    protected void triggerMainModuleCompile(boolean testsOnly, boolean trackForGenerateFeatures) throws IOException {
         triggerProjectCompile(this.sourceDirectory, recompileJavaSources,
                 this.testSourceDirectory, recompileJavaTests, testsOnly, packagingType);
-        if (trackForGenerateFeatures && outputDirectory != null && !recompileJavaSources.isEmpty()) {
-            // TODO: this should be done later when the compilation is done. Remove from here?
-            modifiedClasses.add(outputDirectory);
-            lastChangeCompiled = false; // compilation of Java files has been triggered
-            modifiedSrcBuildFile = buildFile;
-        }
     }
 
     /**
@@ -6126,32 +6106,9 @@ public abstract class DevUtil extends AbstractContainerSupportUtil {
      * @throws IOException
      */
     protected void triggerUpstreamModuleCompile(ProjectModule project, boolean testsOnly) throws IOException {
-        triggerUpstreamModuleCompile(project, testsOnly, false);
-    }
-
-    /**
-     * Trigger a compile of the specified upstream module and track its output
-     * directory for generate features. Used when we change the build file.
-     *
-     * @param project                  the module to be compiled
-     * @param testsOnly                true if ONLY tests should be compiled
-     * @param trackForGenerateFeatures true to monitor the modified classes and and set the
-     *                                 flag to generate features after compilation
-     * @throws IOException
-     */
-    protected void triggerUpstreamModuleCompile(ProjectModule project, boolean testsOnly,
-            boolean trackForGenerateFeatures) throws IOException {
         triggerProjectCompile(project.getSourceDirectory(), project.recompileJavaSources,
                 project.getTestSourceDirectory(), project.recompileJavaTests,
                 testsOnly, project.getPackagingType());
-        if (trackForGenerateFeatures &&
-                project.getOutputDirectory() != null &&
-                !project.recompileJavaSources.isEmpty()) {
-            // TODO: this should be done later when the compilation is done. Remove from here?
-            modifiedClasses.add(project.getOutputDirectory());
-            lastChangeCompiled = false; // compilation of Java files has been triggered
-            modifiedSrcBuildFile = project.getBuildFile();
-        }
     }
 
     private void triggerProjectCompile(File sourceDir, Collection<File> recompileJavaSourceSet, File testSourceDir,
