@@ -18,7 +18,7 @@ pipeline {
                     axis {
                         name 'JAVA_VERSION'
 
-                        // Match existing GitHub Actions validation matrix
+                        // Match existing GitHub Actions validation matrix.
                         values '8', '25'
                     }
                 }
