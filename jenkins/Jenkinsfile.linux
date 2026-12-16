@@ -149,7 +149,7 @@ def findJdkHome(String cell, String jdkRoot) {
 }
 
 // Runs the body with the Liberty Tools Artifactory mirror settings.xml available as
-// LT_ARTIFACTORY_SETTINGS_FILE (credentials come from the matrix environment block). 
+// LT_ARTIFACTORY_SETTINGS_FILE (credentials come from the matrix environment block).
 def withArtifactory(Closure body) {
     configFileProvider([
         configFile(fileId: 'liberty.tools.artifactory.settings.xml', variable: 'LT_ARTIFACTORY_SETTINGS_FILE')
