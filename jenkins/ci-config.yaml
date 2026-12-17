@@ -1,0 +1,5 @@
+# CI configuration read by the Jenkinsfile.
+# Repository that ci.common is built and tested against.
+ciAnt:
+  url: https://github.com/OpenLiberty/ci.ant.git
+  branch: main

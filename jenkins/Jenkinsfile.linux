@@ -1,0 +1,169 @@
+pipeline {
+
+    agent none
+
+    options {
+        timeout(time: 120, unit: 'MINUTES')
+        disableConcurrentBuilds()
+    }
+
+    stages {
+
+        stage('Notify GitHub - Start') {
+            steps {
+                githubNotify(
+                    context: 'jenkins/linux-build',
+                    status: 'PENDING',
+                    description: 'Build in progress...'
+                )
+            }
+        }
+
+        stage('PR Verification (Linux)') {
+
+            matrix {
+
+                axes {
+
+                    axis {
+                        name 'JAVA_VERSION'
+                        values '8', '25'
+                    }
+                }
+
+                agent {
+                    label '!common-components-windows'
+                }
+
+                environment {
+                    PLATFORM = 'linux'
+                    LT_ARTIFACTORY_USERNAME = credentials('wasdev.artifactory.username')
+                    LT_ARTIFACTORY_PASSWORD = credentials('wasdev.artifactory.password')
+                }
+
+                stages {
+
+                    stage('Checkout ci.common') {
+                        steps {
+                            checkout scm
+                        }
+                    }
+
+                    stage('Checkout ci.ant') {
+                        steps {
+                            script {
+                                // ci.ant url and branch are defined in jenkins/ci-config.yaml
+                                def ciConfig = readYaml(file: 'jenkins/ci-config.yaml')
+
+                                dir('ci.ant') {
+                                    git(
+                                        url: ciConfig.ciAnt.url,
+                                        branch: ciConfig.ciAnt.branch
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    stage('Build and Test') {
+                        steps {
+                            script {
+
+                                def cell = "linux / Java ${env.JAVA_VERSION}"
+                                def jdkTool = "jdk${env.JAVA_VERSION}"
+
+                                def jdkRoot = tool name: jdkTool, type: 'jdk'
+                                def jdkHome = findJdkHome(cell, jdkRoot)
+                                def binSep = '/'
+
+                                withEnv([
+                                    "JAVA_HOME=${jdkHome}",
+                                    "PATH+JDK=${jdkHome}${binSep}bin",
+                                    // Shows maven-wrapper.jar download errors instead of failing silently
+                                    "MVNW_VERBOSE=true"
+                                ]) {
+
+                                    sh(label: "[${cell}] java -version", script: 'java -version')
+
+                                    // ci.ant is only built to install its snapshot, so its tests are skipped
+                                    dir('ci.ant') {
+                                        withArtifactory {
+                                            sh(
+                                                label: "[${cell}] Build ci.ant",
+                                                script: '''
+                                                    chmod +x mvnw
+                                                    ./mvnw -V clean install -s "$LT_ARTIFACTORY_SETTINGS_FILE" -ntp -DskipTests -Dinvoker.skip=true
+                                                '''
+                                            )
+                                        }
+                                    }
+
+                                    withArtifactory {
+                                        sh(
+                                            label: "[${cell}] Build and Test ci.common",
+                                            script: '''
+                                                chmod +x mvnw
+                                                ./mvnw -V clean install -s "$LT_ARTIFACTORY_SETTINGS_FILE" -ntp
+                                            '''
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                post {
+
+                    always {
+
+                        script {
+
+                            sh "find . -name 'TEST-*.xml' -path '*/surefire-reports/*' | while read f; do mv \"\$f\" \"\${f%.xml}-linux-java${env.JAVA_VERSION}.xml\"; done || true"
+
+                            junit(
+                                allowEmptyResults: true,
+                                testResults: "**/surefire-reports/TEST-*-linux-java${env.JAVA_VERSION}.xml",
+                                checksName: "linux / Java ${env.JAVA_VERSION}"
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    post {
+        always {
+            script {
+                githubNotify(
+                    context: 'jenkins/linux-build',
+                    status: currentBuild.currentResult == 'SUCCESS' ? 'SUCCESS' : 'FAILURE',
+                    description: "Build ${currentBuild.currentResult}"
+                )
+            }
+        }
+    }
+}
+
+// Returns the directory containing bin/java below the JDK tool root. The JDK 
+// archives can unpack into a versioned subfolder, so the tool root itself is not always JAVA_HOME.
+// Falls back to the tool root when nothing is found.
+def findJdkHome(String cell, String jdkRoot) {
+    def found = sh(
+        label: "[${cell}] Locate JDK home",
+        script: "find ${jdkRoot} -maxdepth 2 -name 'java' -path '*/bin/java' | head -1 | sed 's|/bin/java||'",
+        returnStdout: true
+    ).trim()
+    return found ?: jdkRoot
+}
+
+// Runs the body with the Liberty Tools Artifactory mirror settings.xml available as
+// LT_ARTIFACTORY_SETTINGS_FILE (credentials come from the matrix environment block).
+def withArtifactory(Closure body) {
+    configFileProvider([
+        configFile(fileId: 'liberty.tools.artifactory.settings.xml', variable: 'LT_ARTIFACTORY_SETTINGS_FILE')
+    ]) {
+        body()
+    }
+}
